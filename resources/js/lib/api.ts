@@ -37,6 +37,8 @@ export interface ApiMedia {
     synopsis?: string | null;
     cover_image?: string | null;
     banner_image?: string | null;
+    cover_url?: string | null;
+    banner_url?: string | null;
     episodes?: number | null;
     chapters?: number | null;
     volumes?: number | null;

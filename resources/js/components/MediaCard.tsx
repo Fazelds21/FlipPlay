@@ -16,6 +16,14 @@ export default function MediaCard({ media }: Props) {
         }
     };
 
+    const coverSrc = !media.cover_image
+        ? 'https://images.unsplash.com/photo-1519791883288-dc8bd696e667?w=500'
+        : media.cover_image.startsWith('http://') ||
+            media.cover_image.startsWith('https://') ||
+            media.cover_image.startsWith('/')
+          ? media.cover_image
+          : `/storage/${media.cover_image}`;
+
     return (
         <Link
             href={`/media/${media.slug}`}
@@ -24,7 +32,7 @@ export default function MediaCard({ media }: Props) {
             {/* Poster Image Container */}
             <div className="relative aspect-[3/4] w-full overflow-hidden bg-neutral-950">
                 <img
-                    src={media.cover_image || 'https://images.unsplash.com/photo-1519791883288-dc8bd696e667?w=500'}
+                    src={coverSrc}
                     alt={media.title}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     loading="lazy"

@@ -620,9 +620,9 @@ export default function ApiClientIndex() {
                                         className="flex flex-col overflow-hidden rounded-lg border border-neutral-800 bg-neutral-900"
                                     >
                                         <div className="relative aspect-[3/4] w-full bg-neutral-800">
-                                            {item.cover_image ? (
+                                            {item.cover_url || item.cover_image ? (
                                                 <img
-                                                    src={item.cover_image}
+                                                    src={item.cover_url || item.cover_image || ''}
                                                     alt={item.title}
                                                     className="h-full w-full object-cover"
                                                 />
@@ -697,9 +697,9 @@ export default function ApiClientIndex() {
                                         className="flex flex-col overflow-hidden rounded-lg border border-neutral-800 bg-neutral-900"
                                     >
                                         <div className="aspect-[3/4] w-full bg-neutral-800">
-                                            {item.cover_image ? (
+                                            {item.cover_url || item.cover_image ? (
                                                 <img
-                                                    src={item.cover_image}
+                                                    src={item.cover_url || item.cover_image || ''}
                                                     alt={item.title}
                                                     className="h-full w-full object-cover"
                                                 />
@@ -1009,9 +1009,9 @@ export default function ApiClientIndex() {
                                                     >
                                                         <div className="flex items-center gap-3">
                                                             <div className="h-16 w-12 shrink-0 overflow-hidden rounded bg-neutral-800">
-                                                                {item.cover_image ? (
+                                                                {item.cover_url || item.cover_image ? (
                                                                     <img
-                                                                        src={item.cover_image}
+                                                                        src={item.cover_url || item.cover_image || ''}
                                                                         alt={item.title}
                                                                         className="h-full w-full object-cover"
                                                                     />
