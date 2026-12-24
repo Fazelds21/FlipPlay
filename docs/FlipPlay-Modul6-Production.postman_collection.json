@@ -1,0 +1,344 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-4789-abcd-000000000006",
+    "name": "FlipPlay - Demo Modul 6 (Production)",
+    "description": "Koleksi Postman lengkap untuk mensimulasikan alur Demo Modul 6 di server Railway (https://flipplay-web-production.up.railway.app). Token JWT otomatis tersimpan setelah Register, Login, atau Upgrade ke Creator.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://flipplay-web-production.up.railway.app"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": "3"
+    },
+    {
+      "key": "created_media_id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Public - Katalog Media (Tanpa Token)",
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/media",
+          "host": ["{{base_url}}"],
+          "path": ["api", "media"]
+        }
+      }
+    },
+    {
+      "name": "02. Auth - Register User Baru (Role: user)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.authorization?.access_token) {",
+              "  pm.collectionVariables.set('token', json.authorization.access_token);",
+              "  pm.environment.set('token', json.authorization.access_token);",
+              "}",
+              "if (json?.data?.id) {",
+              "  pm.collectionVariables.set('user_id', String(json.data.id));",
+              "  pm.environment.set('user_id', String(json.data.id));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"demo_user_{{$timestamp}}\",\n  \"email\": \"demouser_{{$timestamp}}@flipplay.id\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/register",
+          "host": ["{{base_url}}"],
+          "path": ["api", "auth", "register"]
+        }
+      }
+    },
+    {
+      "name": "03. Auth - Login sebagai User (Seeder)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.authorization?.access_token) {",
+              "  pm.collectionVariables.set('token', json.authorization.access_token);",
+              "  pm.environment.set('token', json.authorization.access_token);",
+              "}",
+              "if (json?.data?.id) {",
+              "  pm.collectionVariables.set('user_id', String(json.data.id));",
+              "  pm.environment.set('user_id', String(json.data.id));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"alex@example.com\",\n  \"password\": \"password123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "04. Negatif - Akses Creator Studio Tanpa Login (Harus 401)",
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/creator/studio/media",
+          "host": ["{{base_url}}"],
+          "path": ["api", "creator", "studio", "media"]
+        }
+      }
+    },
+    {
+      "name": "05. Negatif - Akses Creator Studio sebagai User (Harus 403)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/creator/studio/media",
+          "host": ["{{base_url}}"],
+          "path": ["api", "creator", "studio", "media"]
+        }
+      }
+    },
+    {
+      "name": "06. Koleksi - Tambah Media ke Koleksi User",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"media_id\": 1,\n  \"status\": \"watching\",\n  \"current_progress\": 5,\n  \"is_favorite\": true\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/users/{{user_id}}/collection",
+          "host": ["{{base_url}}"],
+          "path": ["api", "users", "{{user_id}}", "collection"]
+        }
+      }
+    },
+    {
+      "name": "07. Auth - Login sebagai Creator (Seeder)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.authorization?.access_token) {",
+              "  pm.collectionVariables.set('token', json.authorization.access_token);",
+              "  pm.environment.set('token', json.authorization.access_token);",
+              "}",
+              "if (json?.data?.id) {",
+              "  pm.collectionVariables.set('user_id', String(json.data.id));",
+              "  pm.environment.set('user_id', String(json.data.id));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"creator@flipplay.id\",\n  \"password\": \"password123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "08. Creator Studio - Lihat Daftar Konten Creator (200)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/creator/studio/media",
+          "host": ["{{base_url}}"],
+          "path": ["api", "creator", "studio", "media"]
+        }
+      }
+    },
+    {
+      "name": "09. Creator Studio - Tambah Konten + Upload Cover (FormData)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.data?.id) {",
+              "  pm.collectionVariables.set('created_media_id', String(json.data.id));",
+              "  pm.environment.set('created_media_id', String(json.data.id));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "title", "value": "Solo Leveling: Arise Demo {{$timestamp}}", "type": "text" },
+            { "key": "type", "value": "anime", "type": "text" },
+            { "key": "status", "value": "ongoing", "type": "text" },
+            { "key": "is_published", "value": "1", "type": "text" },
+            { "key": "synopsis", "value": "Konten demo FlipPlay Modul 6.", "type": "text" },
+            { "key": "release_year", "value": "2026", "type": "text" },
+            { "key": "rating_score", "value": "9.0", "type": "text" },
+            { "key": "cover_image", "type": "file", "src": "" }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/creator/studio/media",
+          "host": ["{{base_url}}"],
+          "path": ["api", "creator", "studio", "media"]
+        }
+      }
+    },
+    {
+      "name": "10. Negatif - Tambah Konten Judul Kosong (Harus 422)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"\",\n  \"type\": \"anime\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/creator/studio/media",
+          "host": ["{{base_url}}"],
+          "path": ["api", "creator", "studio", "media"]
+        }
+      }
+    },
+    {
+      "name": "11. Creator Studio - Update Konten (_method=PATCH + FormData)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "_method", "value": "PATCH", "type": "text" },
+            { "key": "title", "value": "Solo Leveling: Arise Updated {{$timestamp}}", "type": "text" },
+            { "key": "status", "value": "completed", "type": "text" },
+            { "key": "cover_image", "type": "file", "src": "" }
+          ]
+        },
+        "url": {
+          "raw": "{{base_url}}/api/creator/studio/media/{{created_media_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "creator", "studio", "media", "{{created_media_id}}"]
+        }
+      }
+    },
+    {
+      "name": "12. Auth - Logout (Blacklist Token)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/auth/logout",
+          "host": ["{{base_url}}"],
+          "path": ["api", "auth", "logout"]
+        }
+      }
+    },
+    {
+      "name": "13. Negatif - Akses Protected /api/me Setelah Logout (Harus 401)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/me",
+          "host": ["{{base_url}}"],
+          "path": ["api", "me"]
+        }
+      }
+    }
+  ]
+}
