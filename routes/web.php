@@ -30,6 +30,12 @@ Route::get('/media/{slug}', [MediaController::class, 'show'])->name('media.show'
 Route::get('/contact', [ContactController::class, 'show'])->name('contact.show');
 Route::post('/contact', [ContactController::class, 'store'])->name('contact.store');
 
+// Sinkronisasi sesi web <-> JWT untuk konsistensi antara Web Utama dan /app
+Route::post('/session/sync-jwt', [AuthController::class, 'syncJwtSession'])->name('session.sync_jwt');
+Route::post('/session/issue-jwt', [AuthController::class, 'issueJwtFromSession'])
+    ->middleware('auth')
+    ->name('session.issue_jwt');
+
 // Guest Only (Login & Register)
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');

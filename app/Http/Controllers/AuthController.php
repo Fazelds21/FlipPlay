@@ -77,4 +77,46 @@ class AuthController extends Controller
 
         return redirect('/')->with('success', 'Kamu telah keluar dari akun.');
     }
+
+    /**
+     * Sinkronisasi session web berdasarkan JWT Bearer token yang valid dari /app.
+     */
+    public function syncJwtSession(Request $request)
+    {
+        /** @var User|null $jwtUser */
+        $jwtUser = auth('api')->user();
+
+        if (! $jwtUser) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized'], 401);
+        }
+
+        Auth::guard('web')->login($jwtUser);
+        $request->session()->regenerate();
+
+        return response()->json(['success' => true, 'role' => $jwtUser->role]);
+    }
+
+    /**
+     * Terbitkan token JWT dari session web aktif agar pengguna yang login lewat /login
+     * langsung terautentikasi saat membuka Creator Studio (/app?tab=studio).
+     */
+    public function issueJwtFromSession(Request $request)
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        /** @var \PHPOpenSourceSaver\JWTAuth\JWTGuard $guard */
+        $guard = auth('api');
+        $token = (string) $guard->login($user);
+
+        return response()->json([
+            'success' => true,
+            'data' => new \App\Http\Resources\UserResource($user),
+            'authorization' => [
+                'access_token' => $token,
+                'token_type' => 'bearer',
+                'expires_in' => $guard->factory()->getTTL() * 60,
+            ],
+        ]);
+    }
 }

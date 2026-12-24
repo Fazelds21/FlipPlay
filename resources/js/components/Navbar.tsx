@@ -1,9 +1,13 @@
 import { Link, usePage, router } from '@inertiajs/react';
 import { useState } from 'react';
+import { clearAuthSession } from '@/lib/api';
 import { SharedProps } from '@/types';
 
 export default function Navbar() {
     const { auth } = usePage<SharedProps>().props;
+    const userRole = (auth.user?.role as string | undefined) ?? undefined;
+    const canShowStudio = !auth.user || userRole === 'creator' || userRole === 'admin';
+    const studioHref = !auth.user ? '/app?tab=login' : '/app?tab=studio';
     const [searchQuery, setSearchQuery] = useState('');
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -18,6 +22,7 @@ export default function Navbar() {
 
     const handleLogout = (e: React.FormEvent) => {
         e.preventDefault();
+        clearAuthSession();
         router.post('/logout');
     };
 
@@ -67,12 +72,14 @@ export default function Navbar() {
                         >
                             Kontak
                         </Link>
-                        <Link
-                            href="/app"
-                            className="rounded-md bg-red-600/15 px-3 py-2 text-red-400 transition-colors hover:bg-red-600/25 hover:text-red-300"
-                        >
-                            Creator Studio
-                        </Link>
+                        {canShowStudio && (
+                            <Link
+                                href={studioHref}
+                                className="rounded-md bg-red-600/15 px-3 py-2 text-red-400 transition-colors hover:bg-red-600/25 hover:text-red-300"
+                            >
+                                Creator Studio
+                            </Link>
+                        )}
                     </nav>
                 </div>
 
@@ -196,6 +203,11 @@ export default function Navbar() {
                     <Link href="/contact" className="block py-1.5 text-sm text-neutral-300 hover:text-white">
                         Kontak
                     </Link>
+                    {canShowStudio && (
+                        <Link href={studioHref} className="block py-1.5 text-sm font-medium text-red-400 hover:text-red-300">
+                            Creator Studio
+                        </Link>
+                    )}
 
                     <div className="pt-2 border-t border-neutral-800">
                         {auth.user ? (

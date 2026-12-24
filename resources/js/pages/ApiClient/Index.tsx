@@ -10,7 +10,10 @@ import {
     clearAuthSession,
     getStoredToken,
     getStoredUser,
+    issueJwtFromWebSession,
+    logoutWebSession,
     saveAuthSession,
+    syncWebSessionWithJwt,
 } from '@/lib/api';
 
 type ActiveTab = 'catalog' | 'collection' | 'studio' | 'login' | 'register';
@@ -35,8 +38,15 @@ interface MediaListResponse {
     };
 }
 
+function resolveInitialTab(): ActiveTab {
+    if (typeof window === 'undefined') return 'catalog';
+    const param = new URLSearchParams(window.location.search).get('tab');
+    const valid: ActiveTab[] = ['catalog', 'collection', 'studio', 'login', 'register'];
+    return valid.includes(param as ActiveTab) ? (param as ActiveTab) : 'catalog';
+}
+
 export default function ApiClientIndex() {
-    const [tab, setTab] = useState<ActiveTab>('catalog');
+    const [tab, setTab] = useState<ActiveTab>(resolveInitialTab);
     const [user, setUser] = useState<ApiUser | null>(() => getStoredUser());
     const [token, setToken] = useState<string | null>(() => getStoredToken());
     const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -141,22 +151,31 @@ export default function ApiClientIndex() {
         }
     }, [token]);
 
-    // Sinkronisasi profil aktif saat halaman pertama dibuka bila ada token di localStorage
+    // Sinkronisasi profil aktif saat halaman pertama dibuka
     useEffect(() => {
         const storedToken = getStoredToken();
-        if (!storedToken) return;
+        if (storedToken) {
+            apiFetch<{ data: ApiUser }>('/me')
+                .then((res) => {
+                    setUser(res.data);
+                    setToken(storedToken);
+                    saveAuthSession(storedToken, res.data);
+                })
+                .catch(() => {
+                    clearAuthSession();
+                    setUser(null);
+                    setToken(null);
+                });
+            return;
+        }
 
-        apiFetch<{ data: ApiUser }>('/me')
-            .then((res) => {
-                setUser(res.data);
-                setToken(storedToken);
-                saveAuthSession(storedToken, res.data);
-            })
-            .catch(() => {
-                clearAuthSession();
-                setUser(null);
-                setToken(null);
-            });
+        // Bila user sudah login lewat Web Utama (/login), sinkronkan JWT otomatis
+        issueJwtFromWebSession().then((session) => {
+            if (!session) return;
+            saveAuthSession(session.token, session.user);
+            setToken(session.token);
+            setUser(session.user);
+        });
     }, []);
 
     useEffect(() => {
@@ -192,6 +211,7 @@ export default function ApiClientIndex() {
                 }),
             });
             saveAuthSession(res.authorization.access_token, res.data);
+            await syncWebSessionWithJwt(res.authorization.access_token);
             setToken(res.authorization.access_token);
             setUser(res.data);
             showToast('success', `Selamat datang, ${res.data.username} (${res.data.role})`);
@@ -226,6 +246,7 @@ export default function ApiClientIndex() {
                 }),
             });
             saveAuthSession(res.authorization.access_token, res.data);
+            await syncWebSessionWithJwt(res.authorization.access_token);
             setToken(res.authorization.access_token);
             setUser(res.data);
             showToast('success', 'Registrasi berhasil! Token JWT tersimpan.');
@@ -250,6 +271,7 @@ export default function ApiClientIndex() {
             // Tetap bersihkan token lokal meskipun token sudah kedaluwarsa di server
         } finally {
             clearAuthSession();
+            await logoutWebSession();
             setToken(null);
             setUser(null);
             setCollection([]);
@@ -265,6 +287,7 @@ export default function ApiClientIndex() {
         try {
             const res = await apiFetch<AuthApiResponse>('/creator/upgrade', { method: 'POST' });
             saveAuthSession(res.authorization.access_token, res.data);
+            await syncWebSessionWithJwt(res.authorization.access_token);
             setToken(res.authorization.access_token);
             setUser(res.data);
             showToast('success', 'Akun berhasil di-upgrade menjadi Creator!');

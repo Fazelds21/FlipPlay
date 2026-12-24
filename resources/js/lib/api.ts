@@ -92,6 +92,74 @@ export function clearAuthSession(): void {
     localStorage.removeItem(USER_STORAGE_KEY);
 }
 
+function getXsrfToken(): string {
+    const match = document.cookie
+        .split('; ')
+        .find((row) => row.startsWith('XSRF-TOKEN='));
+    return match ? decodeURIComponent(match.split('=')[1]) : '';
+}
+
+/**
+ * Sinkronkan session web Laravel agar sama dengan user JWT yang login di /app.
+ */
+export async function syncWebSessionWithJwt(token: string): Promise<void> {
+    try {
+        await fetch('/session/sync-jwt', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                Authorization: `Bearer ${token}`,
+                'X-XSRF-TOKEN': getXsrfToken(),
+            },
+        });
+    } catch {
+        // Non-kritis bila dipanggil dari origin terpisah
+    }
+}
+
+/**
+ * Logout dari session web Laravel saat user logout dari /app.
+ */
+export async function logoutWebSession(): Promise<void> {
+    try {
+        await fetch('/logout', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-XSRF-TOKEN': getXsrfToken(),
+            },
+        });
+    } catch {
+        // Abaikan bila session sudah tidak ada
+    }
+}
+
+/**
+ * Ambil JWT dari session web aktif bila user login lewat halaman Web Utama (/login).
+ */
+export async function issueJwtFromWebSession(): Promise<{ token: string; user: ApiUser } | null> {
+    try {
+        const res = await fetch('/session/issue-jwt', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-XSRF-TOKEN': getXsrfToken(),
+            },
+        });
+        if (!res.ok) return null;
+        const json = await res.json();
+        if (json?.authorization?.access_token && json?.data) {
+            return { token: json.authorization.access_token, user: json.data };
+        }
+        return null;
+    } catch {
+        return null;
+    }
+}
+
 /**
  * Helper fetch terpusat: otomatis melampirkan Accept: application/json
  * dan Authorization: Bearer <token> bila tersedia di localStorage.
