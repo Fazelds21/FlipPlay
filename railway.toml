@@ -1,0 +1,2 @@
+[deploy]
+preDeployCommand = "sh -c 'php artisan migrate --force && php artisan app:seed-if-empty && php artisan storage:link'"
