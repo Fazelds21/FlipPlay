@@ -1,0 +1,885 @@
+openapi: 3.0.3
+info:
+  title: FlipPlay API Documentation
+  version: 2.0.0
+  description: |
+    Dokumentasi resmi REST API **FlipPlay** (Modul 4 & Modul 5 — Autentikasi JWT, Role-Based Middleware, Creator Studio, dan File Storage).
+
+    ### Cara Menggunakan Swagger UI:
+    1. Lakukan `POST /api/auth/login` atau `POST /api/auth/register` untuk mendapatkan **JWT access token**.
+    2. Klik tombol **Authorize** di kanan atas, lalu masukkan token JWT (tanpa kata `Bearer`).
+    3. Endpoint yang bertanda gembok akan otomatis menyertakan header `Authorization: Bearer <token>`.
+
+servers:
+  - url: /
+    description: Current Server (Same Origin)
+  - url: http://localhost:8000
+    description: Local Laravel Development Server
+  - url: http://127.0.0.1:8000
+    description: Local Loopback Server
+
+tags:
+  - name: Auth
+    description: Autentikasi JWT (Register, Login, Logout, Profile, Upgrade Creator)
+  - name: Public Catalog
+    description: Endpoint publik katalog media, genre, dan tipe media (tanpa token)
+  - name: User Collection
+    description: Manajemen koleksi pribadi pengguna (wajib JWT)
+  - name: Creator Studio
+    description: CRUD konten & file upload cover/banner (wajib JWT + role creator/admin)
+  - name: Admin
+    description: Endpoint khusus role admin (wajib JWT + role admin)
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Masukkan token JWT yang diperoleh dari endpoint `/api/auth/login` atau `/api/auth/register`.
+
+  schemas:
+    Genre:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Action
+        slug:
+          type: string
+          example: action
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        username:
+          type: string
+          example: creator_demo
+        email:
+          type: string
+          format: email
+          example: creator@flipplay.id
+        avatar_url:
+          type: string
+          example: https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150
+        role:
+          type: string
+          enum: [user, creator, admin]
+          example: creator
+        bio:
+          type: string
+          nullable: true
+          example: Content creator anime & manga di FlipPlay
+        is_creator_verified:
+          type: boolean
+          example: true
+
+    Media:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          example: Solo Leveling
+        original_title:
+          type: string
+          nullable: true
+          example: Ore dake Level Up na Ken
+        slug:
+          type: string
+          example: solo-leveling
+        type:
+          type: string
+          enum: [anime, manga, lightnovel, drama]
+          example: anime
+        status:
+          type: string
+          enum: [ongoing, completed, upcoming]
+          example: ongoing
+        is_published:
+          type: boolean
+          example: true
+        synopsis:
+          type: string
+          nullable: true
+          example: Kisah Sung Jinwoo menjadi hunter terkuat.
+        cover_image:
+          type: string
+          nullable: true
+          example: http://localhost:8000/storage/media/cover.jpg
+        banner_image:
+          type: string
+          nullable: true
+          example: http://localhost:8000/storage/media/banner.jpg
+        episodes:
+          type: integer
+          nullable: true
+          example: 12
+        chapters:
+          type: integer
+          nullable: true
+          example: null
+        volumes:
+          type: integer
+          nullable: true
+          example: null
+        rating_score:
+          type: number
+          format: float
+          nullable: true
+          example: 8.8
+        release_year:
+          type: integer
+          nullable: true
+          example: 2024
+        genres:
+          type: array
+          items:
+            $ref: '#/components/schemas/Genre'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AuthTokenResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Login berhasil.
+        access_token:
+          type: string
+          example: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...
+        token_type:
+          type: string
+          example: bearer
+        expires_in:
+          type: integer
+          example: 3600
+        user:
+          $ref: '#/components/schemas/User'
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Unauthenticated. Token JWT tidak valid atau tidak ditemukan.
+
+    ValidationErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: The given data was invalid.
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+
+paths:
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Registrasi akun baru
+      description: Mendaftarkan pengguna baru dengan role default `user` dan langsung mengembalikan token JWT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, email, password, password_confirmation]
+              properties:
+                username:
+                  type: string
+                  minLength: 3
+                  maxLength: 50
+                  example: budi_santoso
+                email:
+                  type: string
+                  format: email
+                  example: budi@flipplay.id
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                  example: password123
+                password_confirmation:
+                  type: string
+                  format: password
+                  example: password123
+      responses:
+        '201':
+          description: Registrasi berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '422':
+          description: Validasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Login pengguna (Email atau Username)
+      description: Mengautentikasi pengguna menggunakan email atau username dan mengembalikan JWT Bearer token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login:
+                  type: string
+                  description: Email atau username
+                  example: admin@flipplay.id
+                password:
+                  type: string
+                  format: password
+                  example: password123
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '401':
+          description: Kredensial tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout & invalidate JWT token
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Berhasil logout
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Logout berhasil.
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/me:
+    get:
+      tags: [Auth]
+      summary: Ambil profil pengguna yang sedang login
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Data profil pengguna
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags: [Auth]
+      summary: Update profil pengguna & upload avatar
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                bio:
+                  type: string
+                  maxLength: 500
+                avatar:
+                  type: string
+                  format: binary
+                  description: Gambar avatar (jpg, jpeg, png, webp; maks 1 MB)
+      responses:
+        '200':
+          description: Profil berhasil diperbarui
+        '422':
+          description: Validasi gagal
+    patch:
+      tags: [Auth]
+      summary: Update sebagian profil pengguna
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                bio:
+                  type: string
+      responses:
+        '200':
+          description: Profil berhasil diperbarui
+
+  /api/creator/upgrade:
+    post:
+      tags: [Auth]
+      summary: Upgrade role user menjadi creator
+      description: Mengubah role akun yang sedang login dari `user` menjadi `creator` agar dapat mengakses Creator Studio.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Berhasil upgrade ke creator
+        '401':
+          description: Unauthenticated
+
+  /api/media:
+    get:
+      tags: [Public Catalog]
+      summary: Daftar seluruh media publik
+      description: Endpoint publik dengan dukungan pencarian, filter tipe/status/genre, sorting, dan paginasi.
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Cari berdasarkan judul atau original title
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [anime, manga, lightnovel, drama]
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ongoing, completed, upcoming]
+        - name: genre
+          in: query
+          schema:
+            type: string
+          description: Slug atau ID genre
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, rating, oldest, title]
+            default: newest
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 12
+      responses:
+        '200':
+          description: Daftar media publik
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Media'
+
+  /api/media/{media}:
+    get:
+      tags: [Public Catalog]
+      summary: Detail satu media publik
+      parameters:
+        - name: media
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: ID media
+      responses:
+        '200':
+          description: Detail media beserta genre dan daftar kolektor (`whenLoaded`)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Media'
+        '404':
+          description: Media tidak ditemukan
+
+  /api/meta/types:
+    get:
+      tags: [Public Catalog]
+      summary: Daftar tipe media beserta jumlah konten
+      responses:
+        '200':
+          description: Daftar tipe media
+
+  /api/genres:
+    get:
+      tags: [Public Catalog]
+      summary: Daftar seluruh genre
+      responses:
+        '200':
+          description: Daftar genre
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Genre'
+
+  /api/users/{userId}/collection:
+    get:
+      tags: [User Collection]
+      summary: Tampilkan koleksi media milik pengguna
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 12
+      responses:
+        '200':
+          description: Daftar koleksi media pengguna
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Forbidden (hanya boleh mengakses koleksi milik sendiri kecuali admin)
+    post:
+      tags: [User Collection]
+      summary: Tambahkan media ke koleksi pengguna
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [media_id]
+              properties:
+                media_id:
+                  type: integer
+                  example: 1
+                status:
+                  type: string
+                  enum: [watching, reading, completed, plan_to_read, dropped]
+                  default: watching
+                current_progress:
+                  type: integer
+                  minimum: 0
+                  default: 0
+                is_favorite:
+                  type: boolean
+                  default: true
+      responses:
+        '201':
+          description: Media berhasil ditambahkan ke koleksi
+        '422':
+          description: Validasi gagal atau media sudah ada di koleksi
+
+  /api/users/{userId}/collection/{mediaId}:
+    delete:
+      tags: [User Collection]
+      summary: Hapus media dari koleksi pengguna
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Media berhasil dihapus dari koleksi
+        '404':
+          description: Media tidak ditemukan di koleksi pengguna
+
+  /api/creator/studio/media:
+    get:
+      tags: [Creator Studio]
+      summary: Daftar konten milik creator (admin melihat semua)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [anime, manga, lightnovel, drama]
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ongoing, completed, upcoming]
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 12
+      responses:
+        '200':
+          description: Daftar konten Creator Studio
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Forbidden (role bukan creator/admin)
+    post:
+      tags: [Creator Studio]
+      summary: Buat konten baru di Creator Studio (opsional upload cover/banner)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [title, type]
+              properties:
+                title:
+                  type: string
+                  example: Frieren Beyond Journey
+                original_title:
+                  type: string
+                  example: Sousou no Frieren
+                type:
+                  type: string
+                  enum: [anime, manga, lightnovel, drama]
+                  example: anime
+                status:
+                  type: string
+                  enum: [ongoing, completed, upcoming]
+                  example: completed
+                is_published:
+                  type: boolean
+                  example: true
+                synopsis:
+                  type: string
+                episodes:
+                  type: integer
+                  example: 28
+                chapters:
+                  type: integer
+                volumes:
+                  type: integer
+                rating_score:
+                  type: number
+                  example: 9.1
+                release_year:
+                  type: integer
+                  example: 2023
+                genre_ids[]:
+                  type: array
+                  items:
+                    type: integer
+                cover_image:
+                  type: string
+                  format: binary
+                  description: Gambar cover (jpg, jpeg, png, webp; maks 2 MB)
+                banner_image:
+                  type: string
+                  format: binary
+                  description: Gambar banner (jpg, jpeg, png, webp; maks 4 MB)
+      responses:
+        '201':
+          description: Konten berhasil dibuat
+        '403':
+          description: Forbidden (role bukan creator/admin)
+        '422':
+          description: Validasi gagal (judul kosong/duplikat atau file tidak valid)
+
+  /api/creator/studio/media/{id}:
+    get:
+      tags: [Creator Studio]
+      summary: Detail konten di Creator Studio
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Detail konten
+        '403':
+          description: Forbidden (bukan pemilik konten)
+        '404':
+          description: Konten tidak ditemukan
+    put:
+      tags: [Creator Studio]
+      summary: Update konten di Creator Studio
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                type:
+                  type: string
+                  enum: [anime, manga, lightnovel, drama]
+                status:
+                  type: string
+                  enum: [ongoing, completed, upcoming]
+                is_published:
+                  type: boolean
+                synopsis:
+                  type: string
+                rating_score:
+                  type: number
+      responses:
+        '200':
+          description: Konten berhasil diperbarui
+        '403':
+          description: Forbidden
+        '422':
+          description: Validasi gagal
+    patch:
+      tags: [Creator Studio]
+      summary: Update sebagian konten di Creator Studio
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                status:
+                  type: string
+                  enum: [ongoing, completed, upcoming]
+      responses:
+        '200':
+          description: Konten berhasil diperbarui
+    delete:
+      tags: [Creator Studio]
+      summary: Hapus konten di Creator Studio
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Konten berhasil dihapus
+        '403':
+          description: Forbidden
+        '404':
+          description: Konten tidak ditemukan
+
+  /api/creator/studio/media/{id}/cover:
+    post:
+      tags: [Creator Studio]
+      summary: Upload gambar cover media (Public Storage)
+      description: Mengunggah file gambar ke `storage/app/public/media` dan mengembalikan URL publik (`asset_url`). Validasi tipe `jpg,jpeg,png,webp` dan ukuran maks `4 MB`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Upload cover berhasil dan mengembalikan asset_url
+        '403':
+          description: Forbidden
+        '422':
+          description: Validasi tipe/ukuran file gagal
+    delete:
+      tags: [Creator Studio]
+      summary: Hapus gambar cover media
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Cover berhasil dihapus
+
+  /api/creator/studio/media/{id}/banner:
+    post:
+      tags: [Creator Studio]
+      summary: Upload gambar banner media (Public Storage)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Upload banner berhasil dan mengembalikan asset_url
+        '422':
+          description: Validasi tipe/ukuran file gagal
+    delete:
+      tags: [Creator Studio]
+      summary: Hapus gambar banner media
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Banner berhasil dihapus
+
+  /api/admin/users:
+    get:
+      tags: [Admin]
+      summary: Daftar seluruh pengguna (khusus role admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            default: 15
+      responses:
+        '200':
+          description: Daftar pengguna
+        '401':
+          description: Unauthenticated
+        '403':
+          description: Forbidden (khusus role admin)

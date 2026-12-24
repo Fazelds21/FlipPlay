@@ -1,0 +1,137 @@
+/**
+ * Konfigurasi terpusat untuk komunikasi dengan FlipPlay REST API.
+ * Base URL dibaca dari environment variable Vite (VITE_API_BASE_URL).
+ */
+export const API_BASE_URL: string =
+    (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ||
+    '/api';
+
+const TOKEN_STORAGE_KEY = 'flipplay_jwt_token';
+const USER_STORAGE_KEY = 'flipplay_auth_user';
+
+export interface ApiUser {
+    id: number;
+    username: string;
+    email: string;
+    avatar_url: string;
+    bio?: string | null;
+    role: 'user' | 'creator' | 'admin';
+    is_creator_verified?: boolean;
+    created_media_count?: number;
+}
+
+export interface ApiGenre {
+    id: number;
+    name: string;
+    slug: string;
+}
+
+export interface ApiMedia {
+    id: number;
+    title: string;
+    original_title?: string | null;
+    slug: string;
+    type: 'anime' | 'manga' | 'lightnovel' | 'drama';
+    status: 'ongoing' | 'completed' | 'upcoming';
+    is_published: boolean;
+    synopsis?: string | null;
+    cover_image?: string | null;
+    banner_image?: string | null;
+    episodes?: number | null;
+    chapters?: number | null;
+    volumes?: number | null;
+    rating_score?: number | null;
+    release_year?: number | null;
+    genres?: ApiGenre[];
+    owner?: {
+        id: number;
+        username: string;
+        role: string;
+    } | null;
+    collection_details?: {
+        status: string;
+        current_progress: number;
+        is_favorite: boolean;
+    };
+}
+
+export class ApiError extends Error {
+    status: number;
+    errors: Record<string, string[]>;
+
+    constructor(status: number, message: string, errors: Record<string, string[]> = {}) {
+        super(message);
+        this.status = status;
+        this.errors = errors;
+    }
+}
+
+export function getStoredToken(): string | null {
+    return localStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+export function getStoredUser(): ApiUser | null {
+    const raw = localStorage.getItem(USER_STORAGE_KEY);
+    if (!raw) return null;
+    try {
+        return JSON.parse(raw) as ApiUser;
+    } catch {
+        return null;
+    }
+}
+
+export function saveAuthSession(token: string, user: ApiUser): void {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+}
+
+export function clearAuthSession(): void {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(USER_STORAGE_KEY);
+}
+
+/**
+ * Helper fetch terpusat: otomatis melampirkan Accept: application/json
+ * dan Authorization: Bearer <token> bila tersedia di localStorage.
+ */
+export async function apiFetch<T>(
+    path: string,
+    options: RequestInit = {},
+): Promise<T> {
+    const token = getStoredToken();
+    const isFormData = options.body instanceof FormData;
+
+    const headers = new Headers(options.headers);
+    headers.set('Accept', 'application/json');
+
+    // Jangan set Content-Type secara manual saat mengirim FormData agar browser
+    // otomatis mengisi multipart/form-data lengkap dengan boundary.
+    if (!isFormData && !headers.has('Content-Type') && options.body) {
+        headers.set('Content-Type', 'application/json');
+    }
+
+    if (token && !headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    const response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
+        ...options,
+        headers,
+    });
+
+    const payload = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        if (response.status === 401) {
+            clearAuthSession();
+        }
+        throw new ApiError(
+            response.status,
+            payload.message || `Request gagal dengan status ${response.status}.`,
+            payload.errors || {},
+        );
+    }
+
+    return payload as T;
+}
