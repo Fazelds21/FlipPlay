@@ -15,6 +15,7 @@ import {
     saveAuthSession,
     syncWebSessionWithJwt,
 } from '@/lib/api';
+import { AURA_OPTIONS, AuraKey, filterMediaBySearchAndAura } from '@/lib/discovery';
 
 type ActiveTab = 'catalog' | 'collection' | 'history' | 'studio' | 'login' | 'register';
 
@@ -58,6 +59,7 @@ export default function ApiClientIndex() {
     const [catalogError, setCatalogError] = useState<string | null>(null);
     const [search, setSearch] = useState('');
     const [typeFilter, setTypeFilter] = useState('');
+    const [catalogAura, setCatalogAura] = useState<AuraKey | null>(null);
 
     // Koleksi state
     const [collection, setCollection] = useState<ApiMedia[]>([]);
@@ -77,6 +79,8 @@ export default function ApiClientIndex() {
     const [studioMedia, setStudioMedia] = useState<ApiMedia[]>([]);
     const [studioLoading, setStudioLoading] = useState(false);
     const [studioError, setStudioError] = useState<string | null>(null);
+    const [studioSearch, setStudioSearch] = useState('');
+    const [studioAura, setStudioAura] = useState<AuraKey | null>(null);
     const [editingMedia, setEditingMedia] = useState<ApiMedia | null>(null);
     const [studioSubmitting, setStudioSubmitting] = useState(false);
     const [studioFieldErrors, setStudioFieldErrors] = useState<Record<string, string[]>>({});
@@ -90,6 +94,8 @@ export default function ApiClientIndex() {
     const [loggingOut, setLoggingOut] = useState(false);
 
     const isCreatorOrAdmin = user?.role === 'creator' || user?.role === 'admin';
+    const filteredCatalog = filterMediaBySearchAndAura(mediaList, search, catalogAura);
+    const filteredStudio = filterMediaBySearchAndAura(studioMedia, studioSearch, studioAura);
 
     const showToast = (type: 'success' | 'error', text: string) => {
         setToast({ type, text });
@@ -101,9 +107,8 @@ export default function ApiClientIndex() {
         setCatalogError(null);
         try {
             const params = new URLSearchParams();
-            if (search.trim()) params.set('search', search.trim());
             if (typeFilter) params.set('type', typeFilter);
-            params.set('per_page', '12');
+            params.set('per_page', '50');
 
             const res = await apiFetch<MediaListResponse>(`/media?${params.toString()}`);
             setMediaList(res.data ?? []);
@@ -112,7 +117,7 @@ export default function ApiClientIndex() {
         } finally {
             setCatalogLoading(false);
         }
-    }, [search, typeFilter]);
+    }, [typeFilter]);
 
     const loadGenres = useCallback(async () => {
         try {
@@ -630,7 +635,7 @@ export default function ApiClientIndex() {
                 {/* ==================== TAB: KATALOG PUBLIK ==================== */}
                 {tab === 'catalog' && (
                     <section>
-                        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                             <div>
                                 <h1 className="text-2xl font-bold text-white">Katalog Media FlipPlay</h1>
                             </div>
@@ -640,7 +645,7 @@ export default function ApiClientIndex() {
                                     type="text"
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
-                                    placeholder="Cari judul..."
+                                    placeholder="Unified Search: ketik judul..."
                                     className="rounded-md border border-neutral-800 bg-neutral-900 px-3 py-1.5 text-sm text-white placeholder-neutral-500 focus:border-red-500 focus:outline-none"
                                 />
                                 <select
@@ -655,6 +660,33 @@ export default function ApiClientIndex() {
                                     <option value="drama">Drama</option>
                                 </select>
                             </div>
+                        </div>
+
+                        {/* Aura-Based Discovery (User Catalog) */}
+                        <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-800 bg-neutral-900/50 px-3.5 py-2.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="mr-1 text-xs font-medium text-neutral-400">Aura Discovery:</span>
+                                {AURA_OPTIONS.map((aura) => (
+                                    <button
+                                        key={aura.key}
+                                        type="button"
+                                        title={aura.description}
+                                        onClick={() =>
+                                            setCatalogAura((prev) => (prev === aura.key ? null : aura.key))
+                                        }
+                                        className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                                            catalogAura === aura.key
+                                                ? 'bg-red-600 text-white'
+                                                : 'border border-neutral-800 bg-neutral-950 text-neutral-300 hover:border-neutral-700 hover:text-white'
+                                        }`}
+                                    >
+                                        {aura.label}
+                                    </button>
+                                ))}
+                            </div>
+                            <span className="text-xs text-neutral-400">
+                                Menampilkan <b className="text-white">{filteredCatalog.length}</b> judul
+                            </span>
                         </div>
 
                         {catalogLoading && (
@@ -676,15 +708,15 @@ export default function ApiClientIndex() {
                             </div>
                         )}
 
-                        {!catalogLoading && !catalogError && mediaList.length === 0 && (
+                        {!catalogLoading && !catalogError && filteredCatalog.length === 0 && (
                             <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-8 text-center text-sm text-neutral-400">
                                 Tidak ada media yang cocok dengan filter saat ini.
                             </div>
                         )}
 
-                        {!catalogLoading && !catalogError && mediaList.length > 0 && (
+                        {!catalogLoading && !catalogError && filteredCatalog.length > 0 && (
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                                {mediaList.map((item) => (
+                                {filteredCatalog.map((item) => (
                                     <article
                                         key={item.id}
                                         className="flex flex-col overflow-hidden rounded-lg border border-neutral-800 bg-neutral-900"
@@ -1050,9 +1082,6 @@ export default function ApiClientIndex() {
                                                 <h2 className="text-lg font-semibold text-white">
                                                     Konten Studio ({user?.role === 'admin' ? 'Semua' : 'Milik Saya'})
                                                 </h2>
-                                                <p className="text-xs text-neutral-400">
-                                                    Endpoint: <code>GET /api/creator/studio/media</code>
-                                                </p>
                                             </div>
                                             <button
                                                 type="button"
@@ -1063,6 +1092,44 @@ export default function ApiClientIndex() {
                                             </button>
                                         </div>
 
+                                        {/* Unified Search & Aura-Based Discovery (Creator Studio) */}
+                                        <div className="mb-4 space-y-2.5 rounded-lg border border-neutral-800 bg-neutral-950 p-3">
+                                            <input
+                                                type="text"
+                                                value={studioSearch}
+                                                onChange={(e) => setStudioSearch(e.target.value)}
+                                                placeholder="Unified Search: cari judul konten studio..."
+                                                className="w-full rounded-md border border-neutral-800 bg-neutral-900 px-3 py-1.5 text-xs text-white placeholder-neutral-500 focus:border-red-500 focus:outline-none"
+                                            />
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="text-xs text-neutral-400">Aura:</span>
+                                                    {AURA_OPTIONS.map((aura) => (
+                                                        <button
+                                                            key={aura.key}
+                                                            type="button"
+                                                            title={aura.description}
+                                                            onClick={() =>
+                                                                setStudioAura((prev) =>
+                                                                    prev === aura.key ? null : aura.key,
+                                                                )
+                                                            }
+                                                            className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                                                                studioAura === aura.key
+                                                                    ? 'bg-red-600 text-white'
+                                                                    : 'border border-neutral-800 bg-neutral-900 text-neutral-300 hover:border-neutral-700 hover:text-white'
+                                                            }`}
+                                                        >
+                                                            {aura.label}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                                <span className="text-[11px] text-neutral-400">
+                                                    {filteredStudio.length} konten
+                                                </span>
+                                            </div>
+                                        </div>
+
                                         {studioLoading ? (
                                             <p className="py-8 text-center text-sm text-neutral-400">
                                                 Memuat konten Creator Studio...
@@ -1071,13 +1138,15 @@ export default function ApiClientIndex() {
                                             <p className="rounded border border-red-800 bg-red-950/40 p-3 text-sm text-red-200">
                                                 {studioError}
                                             </p>
-                                        ) : studioMedia.length === 0 ? (
+                                        ) : filteredStudio.length === 0 ? (
                                             <p className="py-8 text-center text-sm text-neutral-400">
-                                                Belum ada konten. Buat konten pertamamu di formulir sebelah kiri.
+                                                {studioMedia.length === 0
+                                                    ? 'Belum ada konten. Buat konten pertamamu di formulir sebelah kiri.'
+                                                    : 'Tidak ada konten studio yang cocok dengan pencarian/Aura.'}
                                             </p>
                                         ) : (
                                             <div className="space-y-3">
-                                                {studioMedia.map((item) => (
+                                                {filteredStudio.map((item) => (
                                                     <div
                                                         key={item.id}
                                                         className="flex items-center justify-between gap-3 rounded-lg border border-neutral-800 bg-neutral-950 p-3"

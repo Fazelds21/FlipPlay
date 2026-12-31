@@ -1,7 +1,9 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
+import { useState } from 'react';
 import AppLayout from '@/layouts/AppLayout';
 import MediaCard from '@/components/MediaCard';
 import Pagination from '@/components/Pagination';
+import { AURA_OPTIONS, AuraKey, filterMediaBySearchAndAura } from '@/lib/discovery';
 import { Media, Genre, PaginatedData } from '@/types';
 
 interface Props {
@@ -17,6 +19,10 @@ interface Props {
 export default function Home({ mediaList, genres, filters }: Props) {
     const activeType = filters.type || 'all';
     const activeGenre = filters.genre || '';
+    const [liveSearch, setLiveSearch] = useState(filters.search ?? '');
+    const [activeAura, setActiveAura] = useState<AuraKey | null>(null);
+
+    const filteredMedia = filterMediaBySearchAndAura(mediaList.data, liveSearch, activeAura);
 
     const handleTypeChange = (type: string) => {
         router.get('/', { ...filters, type: type === 'all' ? undefined : type }, { preserveState: true });
@@ -31,6 +37,8 @@ export default function Home({ mediaList, genres, filters }: Props) {
     };
 
     const handleClearFilters = () => {
+        setLiveSearch('');
+        setActiveAura(null);
         router.get('/');
     };
 
@@ -80,8 +88,8 @@ export default function Home({ mediaList, genres, filters }: Props) {
 
                     {/* Results count & Clear filters indicator */}
                     <div className="flex items-center gap-3 text-xs text-neutral-400">
-                        <span>Menampilkan <b>{mediaList.total}</b> judul</span>
-                        {(filters.search || filters.genre || (filters.type && filters.type !== 'all')) && (
+                        <span>Menampilkan <b>{filteredMedia.length}</b> judul</span>
+                        {(liveSearch || activeAura || filters.search || filters.genre || (filters.type && filters.type !== 'all')) && (
                             <button
                                 onClick={handleClearFilters}
                                 className="text-red-400 hover:underline hover:text-red-300 font-medium"
@@ -89,6 +97,38 @@ export default function Home({ mediaList, genres, filters }: Props) {
                                 Reset Filter ✕
                             </button>
                         )}
+                    </div>
+                </div>
+
+                {/* Unified Search & Aura-Based Discovery */}
+                <div className="mt-4 flex flex-col gap-3 rounded-xl border border-neutral-800 bg-neutral-900/50 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="relative w-full sm:w-72">
+                        <input
+                            type="text"
+                            value={liveSearch}
+                            onChange={(e) => setLiveSearch(e.target.value)}
+                            placeholder="Unified Search: ketik judul media..."
+                            className="w-full rounded-lg border border-neutral-800 bg-neutral-950 px-3 py-1.5 text-xs text-neutral-100 placeholder-neutral-500 focus:border-red-500 focus:outline-none"
+                        />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs text-neutral-500 mr-1">Aura:</span>
+                        {AURA_OPTIONS.map((aura) => (
+                            <button
+                                key={aura.key}
+                                type="button"
+                                title={aura.description}
+                                onClick={() => setActiveAura((prev) => (prev === aura.key ? null : aura.key))}
+                                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                                    activeAura === aura.key
+                                        ? 'bg-red-600 text-white'
+                                        : 'border border-neutral-800 bg-neutral-950 text-neutral-300 hover:border-neutral-700 hover:text-white'
+                                }`}
+                            >
+                                {aura.label}
+                            </button>
+                        ))}
                     </div>
                 </div>
 
@@ -119,9 +159,9 @@ export default function Home({ mediaList, genres, filters }: Props) {
                 )}
 
                 {/* Media Cards Grid */}
-                {mediaList.data.length > 0 ? (
+                {filteredMedia.length > 0 ? (
                     <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                        {mediaList.data.map((item) => (
+                        {filteredMedia.map((item) => (
                             <MediaCard key={item.id} media={item} />
                         ))}
                     </div>
