@@ -1,7 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { useCallback, useEffect, useState } from 'react';
 import {
-    API_BASE_URL,
     ApiError,
     ApiGenre,
     ApiMedia,
@@ -477,9 +476,6 @@ export default function ApiClientIndex() {
                                 <span className="text-lg font-bold tracking-tight text-white">
                                     Flip<span className="text-red-500">Play</span>
                                 </span>
-                                <span className="ml-2 rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] font-medium text-neutral-400">
-                                    JWT Client
-                                </span>
                             </div>
                         </button>
 
@@ -631,33 +627,12 @@ export default function ApiClientIndex() {
             )}
 
             <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-                {/* Info Bar Base URL */}
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 px-4 py-2 text-xs text-neutral-400">
-                    <span>
-                        API Base URL:{' '}
-                        <code className="rounded bg-neutral-800 px-1.5 py-0.5 text-neutral-200">
-                            {API_BASE_URL}
-                        </code>
-                    </span>
-                    <span>
-                        Status JWT:{' '}
-                        {token ? (
-                            <span className="text-emerald-400">Tersimpan di localStorage</span>
-                        ) : (
-                            <span className="text-neutral-500">Guest (belum login)</span>
-                        )}
-                    </span>
-                </div>
-
                 {/* ==================== TAB: KATALOG PUBLIK ==================== */}
                 {tab === 'catalog' && (
                     <section>
                         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                             <div>
                                 <h1 className="text-2xl font-bold text-white">Katalog Media FlipPlay</h1>
-                                <p className="text-sm text-neutral-400">
-                                    Data diambil langsung dari endpoint publik <code>GET /api/media</code>.
-                                </p>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">
@@ -771,10 +746,7 @@ export default function ApiClientIndex() {
                 {/* ==================== TAB: KOLEKSI SAYA ==================== */}
                 {tab === 'collection' && (
                     <section>
-                        <h1 className="mb-1 text-2xl font-bold text-white">Koleksi Saya</h1>
-                        <p className="mb-6 text-sm text-neutral-400">
-                            Protected endpoint <code>GET /api/users/{user?.id}/collection</code> dengan Bearer Token.
-                        </p>
+                        <h1 className="mb-6 text-2xl font-bold text-white">Koleksi Saya</h1>
 
                         {!user ? (
                             <div className="rounded-lg border border-neutral-800 bg-neutral-900 p-6 text-sm text-neutral-300">
