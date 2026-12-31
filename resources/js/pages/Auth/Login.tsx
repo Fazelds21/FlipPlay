@@ -13,23 +13,6 @@ export default function Login() {
         post('/login');
     };
 
-    // Quick demo login helper for convenience
-    const fillDemo = (role: 'admin' | 'user') => {
-        if (role === 'admin') {
-            setData({
-                email: 'admin@flipplay.id',
-                password: 'password123',
-                remember: true,
-            });
-        } else {
-            setData({
-                email: 'alex@example.com',
-                password: 'password123',
-                remember: true,
-            });
-        }
-    };
-
     return (
         <AppLayout>
             <Head title="Masuk ke Akun - FlipPlay" />
@@ -103,27 +86,6 @@ export default function Login() {
                             {processing ? 'Memproses...' : 'Masuk ke Akun'}
                         </button>
                     </form>
-
-                    {/* Quick Demo Credentials Box */}
-                    <div className="mt-6 pt-5 border-t border-neutral-800 text-xs">
-                        <span className="text-neutral-500 font-medium block mb-2">Akun Demo Cepat:</span>
-                        <div className="flex gap-2">
-                            <button
-                                type="button"
-                                onClick={() => fillDemo('admin')}
-                                className="flex-1 rounded-md border border-neutral-800 bg-neutral-950/80 py-1.5 text-[11px] text-neutral-300 hover:border-neutral-700 hover:text-white"
-                            >
-                                Akun Admin
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => fillDemo('user')}
-                                className="flex-1 rounded-md border border-neutral-800 bg-neutral-950/80 py-1.5 text-[11px] text-neutral-300 hover:border-neutral-700 hover:text-white"
-                            >
-                                Akun Pengguna (Alex)
-                            </button>
-                        </div>
-                    </div>
 
                     <div className="mt-6 text-center text-xs text-neutral-400">
                         Belum punya akun?{' '}

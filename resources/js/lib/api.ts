@@ -57,6 +57,14 @@ export interface ApiMedia {
     };
 }
 
+export interface ApiVisitHistory {
+    id: number;
+    media_id: number;
+    visited_at: string;
+    visited_at_formatted: string;
+    media?: ApiMedia | null;
+}
+
 export class ApiError extends Error {
     status: number;
     errors: Record<string, string[]>;

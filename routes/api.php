@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CreatorStudioController;
 use App\Http\Controllers\Api\MediaController;
 use App\Http\Controllers\Api\MediaUploadController;
 use App\Http\Controllers\Api\UserCollectionController;
+use App\Http\Controllers\Api\VisitHistoryController;
 use App\Http\Resources\UserResource;
 use App\Models\Genre;
 use App\Models\User;
@@ -63,6 +64,10 @@ Route::middleware('auth:api')->group(function () {
         Route::post('/', [UserCollectionController::class, 'store'])->name('api.users.collection.store');
         Route::delete('/{mediaId}', [UserCollectionController::class, 'destroy'])->name('api.users.collection.destroy');
     });
+
+    // Riwayat kunjungan media milik pengguna yang sedang login
+    Route::get('visit-history', [VisitHistoryController::class, 'index'])->name('api.visit_history.index');
+    Route::delete('visit-history/{mediaId}', [VisitHistoryController::class, 'destroy'])->name('api.visit_history.destroy');
 });
 
 // ============================================================

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Genre;
 use App\Models\Media;
 use App\Models\UserFavorite;
+use App\Models\VisitHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -55,6 +56,8 @@ class MediaController extends Controller
 
         $userFavorite = null;
         if (Auth::check()) {
+            VisitHistory::recordVisit((int) Auth::id(), (int) $media->id);
+
             $userFavorite = UserFavorite::where('user_id', Auth::id())
                 ->where('media_id', $media->id)
                 ->first();

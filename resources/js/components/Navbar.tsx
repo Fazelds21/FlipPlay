@@ -6,8 +6,8 @@ import { SharedProps } from '@/types';
 export default function Navbar() {
     const { auth } = usePage<SharedProps>().props;
     const userRole = (auth.user?.role as string | undefined) ?? undefined;
-    const canShowStudio = !auth.user || userRole === 'creator' || userRole === 'admin';
-    const studioHref = !auth.user ? '/app?tab=login' : '/app?tab=studio';
+    const canShowStudio = userRole === 'creator' || userRole === 'admin';
+    const studioHref = '/app?tab=studio';
     const [searchQuery, setSearchQuery] = useState('');
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -28,9 +28,9 @@ export default function Navbar() {
 
     return (
         <header className="sticky top-0 z-40 w-full border-b border-neutral-800 bg-neutral-950/90 backdrop-blur-md">
-            <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+            <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
                 {/* Brand / Logo */}
-                <div className="flex items-center gap-8">
+                <div className="flex items-center gap-6 shrink-0">
                     <Link href="/" className="flex items-center gap-2 group">
                         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-600 font-bold text-white text-lg tracking-wider transition-transform group-hover:scale-105">
                             F
@@ -41,41 +41,41 @@ export default function Navbar() {
                     </Link>
 
                     {/* Desktop Navigation Links */}
-                    <nav className="hidden md:flex items-center gap-1 text-sm font-medium text-neutral-300">
+                    <nav className="hidden md:flex items-center gap-1 whitespace-nowrap text-sm font-medium text-neutral-300">
                         <Link
                             href="/"
-                            className="rounded-md px-3 py-2 transition-colors hover:bg-neutral-800 hover:text-white"
+                            className="rounded-md px-2.5 py-2 transition-colors hover:bg-neutral-800 hover:text-white"
                         >
                             Semua
                         </Link>
                         <Link
                             href="/?type=anime"
-                            className="rounded-md px-3 py-2 transition-colors hover:bg-neutral-800 hover:text-white"
+                            className="rounded-md px-2.5 py-2 transition-colors hover:bg-neutral-800 hover:text-white"
                         >
                             Anime
                         </Link>
                         <Link
                             href="/?type=manga"
-                            className="rounded-md px-3 py-2 transition-colors hover:bg-neutral-800 hover:text-white"
+                            className="rounded-md px-2.5 py-2 transition-colors hover:bg-neutral-800 hover:text-white"
                         >
                             Manga
                         </Link>
                         <Link
                             href="/?type=lightnovel"
-                            className="rounded-md px-3 py-2 transition-colors hover:bg-neutral-800 hover:text-white"
+                            className="rounded-md px-2.5 py-2 transition-colors hover:bg-neutral-800 hover:text-white"
                         >
                             Light Novel
                         </Link>
                         <Link
                             href="/contact"
-                            className="rounded-md px-3 py-2 transition-colors hover:bg-neutral-800 hover:text-white"
+                            className="rounded-md px-2.5 py-2 transition-colors hover:bg-neutral-800 hover:text-white"
                         >
                             Kontak
                         </Link>
                         {canShowStudio && (
                             <Link
                                 href={studioHref}
-                                className="rounded-md bg-red-600/15 px-3 py-2 text-red-400 transition-colors hover:bg-red-600/25 hover:text-red-300"
+                                className="rounded-md bg-red-600/15 px-2.5 py-2 text-red-400 transition-colors hover:bg-red-600/25 hover:text-red-300"
                             >
                                 Creator Studio
                             </Link>
@@ -84,7 +84,7 @@ export default function Navbar() {
                 </div>
 
                 {/* Search Bar */}
-                <div className="hidden lg:block w-72">
+                <div className="hidden xl:block w-56 shrink-0">
                     <form onSubmit={handleSearch} className="relative">
                         <input
                             type="text"
@@ -110,9 +110,9 @@ export default function Navbar() {
                 </div>
 
                 {/* Right Side: Auth / User Menu */}
-                <div className="hidden md:flex items-center gap-3">
+                <div className="hidden md:flex items-center gap-3 shrink-0 whitespace-nowrap">
                     {auth.user ? (
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-3">
                             <Link
                                 href="/library"
                                 className="flex items-center gap-1.5 rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-neutral-200 transition-colors hover:bg-neutral-800 hover:text-white"

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\MediaResource;
 use App\Models\Media;
+use App\Models\VisitHistory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -74,12 +75,17 @@ class MediaController extends Controller
     /**
      * GET /api/media/{id}
      * Detail media publik beserta genre dan kolektor.
+     * Bila pengguna terautentikasi (JWT), kunjungan otomatis dicatat.
      */
-    public function show(int $id): MediaResource
+    public function show(Request $request, int $id): MediaResource
     {
         $media = Media::with(['genres', 'favoritedByUsers', 'owner'])
             ->where('is_published', true)
             ->findOrFail($id);
+
+        if ($authUser = $request->user('api')) {
+            VisitHistory::recordVisit((int) $authUser->id, (int) $media->id);
+        }
 
         return new MediaResource($media);
     }

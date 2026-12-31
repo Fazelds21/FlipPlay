@@ -69,6 +69,11 @@ class Media extends Model
         return $this->hasMany(UserFavorite::class);
     }
 
+    public function visitHistories(): HasMany
+    {
+        return $this->hasMany(VisitHistory::class);
+    }
+
     public function favoritedByUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'user_favorites', 'media_id', 'user_id')

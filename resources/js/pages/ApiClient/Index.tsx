@@ -6,6 +6,7 @@ import {
     ApiGenre,
     ApiMedia,
     ApiUser,
+    ApiVisitHistory,
     apiFetch,
     clearAuthSession,
     getStoredToken,
@@ -16,7 +17,7 @@ import {
     syncWebSessionWithJwt,
 } from '@/lib/api';
 
-type ActiveTab = 'catalog' | 'collection' | 'studio' | 'login' | 'register';
+type ActiveTab = 'catalog' | 'collection' | 'history' | 'studio' | 'login' | 'register';
 
 interface AuthApiResponse {
     success: boolean;
@@ -41,7 +42,7 @@ interface MediaListResponse {
 function resolveInitialTab(): ActiveTab {
     if (typeof window === 'undefined') return 'catalog';
     const param = new URLSearchParams(window.location.search).get('tab');
-    const valid: ActiveTab[] = ['catalog', 'collection', 'studio', 'login', 'register'];
+    const valid: ActiveTab[] = ['catalog', 'collection', 'history', 'studio', 'login', 'register'];
     return valid.includes(param as ActiveTab) ? (param as ActiveTab) : 'catalog';
 }
 
@@ -64,6 +65,14 @@ export default function ApiClientIndex() {
     const [collectionLoading, setCollectionLoading] = useState(false);
     const [collectionError, setCollectionError] = useState<string | null>(null);
     const [savingFavoriteId, setSavingFavoriteId] = useState<number | null>(null);
+
+    // Riwayat Kunjungan & Detail Media state
+    const [histories, setHistories] = useState<ApiVisitHistory[]>([]);
+    const [historyLoading, setHistoryLoading] = useState(false);
+    const [historyError, setHistoryError] = useState<string | null>(null);
+    const [detailMedia, setDetailMedia] = useState<ApiMedia | null>(null);
+    const [detailLoading, setDetailLoading] = useState(false);
+    const [detailError, setDetailError] = useState<string | null>(null);
 
     // Creator Studio state
     const [studioMedia, setStudioMedia] = useState<ApiMedia[]>([]);
@@ -151,6 +160,52 @@ export default function ApiClientIndex() {
         }
     }, [token]);
 
+    const loadHistory = useCallback(async () => {
+        if (!token) return;
+        setHistoryLoading(true);
+        setHistoryError(null);
+        try {
+            const res = await apiFetch<{ data: ApiVisitHistory[] }>('/visit-history');
+            setHistories(res.data ?? []);
+        } catch (err) {
+            if (err instanceof ApiError && err.status === 401) {
+                setUser(null);
+                setToken(null);
+            }
+            setHistoryError(err instanceof Error ? err.message : 'Gagal memuat riwayat kunjungan.');
+        } finally {
+            setHistoryLoading(false);
+        }
+    }, [token]);
+
+    const openMediaDetail = async (mediaId: number) => {
+        setDetailLoading(true);
+        setDetailError(null);
+        setDetailMedia(null);
+        try {
+            // Memanggil GET /api/media/{id} otomatis mencatat riwayat kunjungan di backend
+            const res = await apiFetch<{ data: ApiMedia }>(`/media/${mediaId}`);
+            setDetailMedia(res.data);
+            if (tab === 'history' && token) {
+                loadHistory();
+            }
+        } catch (err) {
+            setDetailError(err instanceof Error ? err.message : 'Gagal memuat detail media.');
+        } finally {
+            setDetailLoading(false);
+        }
+    };
+
+    const handleRemoveHistory = async (mediaId: number) => {
+        try {
+            await apiFetch(`/visit-history/${mediaId}`, { method: 'DELETE' });
+            setHistories((prev) => prev.filter((item) => item.media_id !== mediaId));
+            showToast('success', 'Media dihapus dari riwayat kunjungan.');
+        } catch (err) {
+            showToast('error', err instanceof Error ? err.message : 'Gagal menghapus riwayat.');
+        }
+    };
+
     // Sinkronisasi profil aktif saat halaman pertama dibuka
     useEffect(() => {
         const storedToken = getStoredToken();
@@ -190,10 +245,13 @@ export default function ApiClientIndex() {
         if (tab === 'collection' && user && token) {
             loadCollection();
         }
+        if (tab === 'history' && user && token) {
+            loadHistory();
+        }
         if (tab === 'studio' && isCreatorOrAdmin && token) {
             loadStudioMedia();
         }
-    }, [tab, user, token, isCreatorOrAdmin, loadCollection, loadStudioMedia]);
+    }, [tab, user, token, isCreatorOrAdmin, loadCollection, loadHistory, loadStudioMedia]);
 
     const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
@@ -275,6 +333,7 @@ export default function ApiClientIndex() {
             setToken(null);
             setUser(null);
             setCollection([]);
+            setHistories([]);
             setStudioMedia([]);
             setLoggingOut(false);
             setTab('catalog');
@@ -438,17 +497,30 @@ export default function ApiClientIndex() {
                             </button>
 
                             {user && (
-                                <button
-                                    type="button"
-                                    onClick={() => setTab('collection')}
-                                    className={`rounded-md px-3 py-1.5 transition ${
-                                        tab === 'collection'
-                                            ? 'bg-neutral-800 text-white'
-                                            : 'text-neutral-400 hover:text-white'
-                                    }`}
-                                >
-                                    Koleksi Saya
-                                </button>
+                                <>
+                                    <button
+                                        type="button"
+                                        onClick={() => setTab('collection')}
+                                        className={`rounded-md px-3 py-1.5 transition ${
+                                            tab === 'collection'
+                                                ? 'bg-neutral-800 text-white'
+                                                : 'text-neutral-400 hover:text-white'
+                                        }`}
+                                    >
+                                        Koleksi Saya
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setTab('history')}
+                                        className={`rounded-md px-3 py-1.5 transition ${
+                                            tab === 'history'
+                                                ? 'bg-neutral-800 text-white'
+                                                : 'text-neutral-400 hover:text-white'
+                                        }`}
+                                    >
+                                        Riwayat Kunjungan
+                                    </button>
+                                </>
                             )}
 
                             {/* Role-based UI: Creator Studio hanya muncul untuk creator / admin */}
@@ -642,12 +714,16 @@ export default function ApiClientIndex() {
                                         key={item.id}
                                         className="flex flex-col overflow-hidden rounded-lg border border-neutral-800 bg-neutral-900"
                                     >
-                                        <div className="relative aspect-[3/4] w-full bg-neutral-800">
+                                        <button
+                                            type="button"
+                                            onClick={() => openMediaDetail(item.id)}
+                                            className="relative aspect-[3/4] w-full bg-neutral-800 text-left focus:outline-none"
+                                        >
                                             {item.cover_url || item.cover_image ? (
                                                 <img
                                                     src={item.cover_url || item.cover_image || ''}
                                                     alt={item.title}
-                                                    className="h-full w-full object-cover"
+                                                    className="h-full w-full object-cover transition-transform duration-200 hover:scale-105"
                                                 />
                                             ) : (
                                                 <div className="flex h-full items-center justify-center text-xs text-neutral-500">
@@ -657,13 +733,17 @@ export default function ApiClientIndex() {
                                             <span className="absolute top-2 left-2 rounded bg-black/75 px-2 py-0.5 text-[11px] font-medium uppercase text-white">
                                                 {item.type}
                                             </span>
-                                        </div>
+                                        </button>
 
                                         <div className="flex flex-1 flex-col justify-between p-3">
                                             <div>
-                                                <h2 className="line-clamp-1 font-semibold text-white">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openMediaDetail(item.id)}
+                                                    className="line-clamp-1 text-left font-semibold text-white hover:text-red-400"
+                                                >
                                                     {item.title}
-                                                </h2>
+                                                </button>
                                                 <p className="mt-0.5 text-xs text-neutral-400">
                                                     {item.status} {item.release_year ? `• ${item.release_year}` : ''}
                                                     {item.rating_score ? ` • ★ ${item.rating_score}` : ''}
@@ -1141,15 +1221,6 @@ export default function ApiClientIndex() {
                                 {authLoading ? 'Memverifikasi...' : 'Masuk'}
                             </button>
                         </form>
-
-                        <div className="mt-4 rounded-md border border-neutral-800 bg-neutral-950 p-3 text-xs text-neutral-400">
-                            <p className="font-medium text-neutral-300">Akun Seeder (password: password123):</p>
-                            <ul className="mt-1 space-y-0.5">
-                                <li>User: <code>alex@example.com</code></li>
-                                <li>Creator: <code>creator@flipplay.id</code></li>
-                                <li>Admin: <code>admin@flipplay.id</code></li>
-                            </ul>
-                        </div>
                     </section>
                 )}
 
@@ -1235,7 +1306,183 @@ export default function ApiClientIndex() {
                         </form>
                     </section>
                 )}
+
+                {/* ==================== TAB: RIWAYAT KUNJUNGAN ==================== */}
+                {tab === 'history' && (
+                    <section>
+                        <div className="mb-6 flex items-center justify-between">
+                            <div>
+                                <h1 className="text-2xl font-bold text-white">Riwayat Kunjungan</h1>
+                                <p className="text-sm text-neutral-400">
+                                    Otomatis tercatat saat membuka detail media (diurutkan dari kunjungan terbaru).
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={loadHistory}
+                                className="rounded border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300 hover:bg-neutral-800"
+                            >
+                                Refresh
+                            </button>
+                        </div>
+
+                        {!user ? (
+                            <div className="rounded-lg border border-neutral-800 bg-neutral-900 p-6 text-sm text-neutral-300">
+                                Silakan login terlebih dahulu untuk melihat riwayat kunjungan Anda.
+                            </div>
+                        ) : historyLoading ? (
+                            <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-8 text-center text-sm text-neutral-400">
+                                Memuat riwayat kunjungan...
+                            </div>
+                        ) : historyError ? (
+                            <div className="rounded-lg border border-red-800 bg-red-950/40 p-4 text-sm text-red-200">
+                                {historyError}
+                            </div>
+                        ) : histories.length === 0 ? (
+                            <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-8 text-center text-sm text-neutral-400">
+                                Belum ada riwayat kunjungan. Klik salah satu media di Katalog untuk melihat detailnya.
+                            </div>
+                        ) : (
+                            <div className="space-y-3">
+                                {histories.map((entry) => {
+                                    const m = entry.media;
+                                    if (!m) return null;
+                                    return (
+                                        <div
+                                            key={entry.id}
+                                            className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-neutral-800 bg-neutral-900 p-3"
+                                        >
+                                            <button
+                                                type="button"
+                                                onClick={() => openMediaDetail(m.id)}
+                                                className="flex items-center gap-3 text-left"
+                                            >
+                                                <div className="h-16 w-12 shrink-0 overflow-hidden rounded bg-neutral-800">
+                                                    {m.cover_url || m.cover_image ? (
+                                                        <img
+                                                            src={m.cover_url || m.cover_image || ''}
+                                                            alt={m.title}
+                                                            className="h-full w-full object-cover"
+                                                        />
+                                                    ) : (
+                                                        <div className="flex h-full items-center justify-center text-[10px] text-neutral-500">
+                                                            No Img
+                                                        </div>
+                                                    )}
+                                                </div>
+                                                <div>
+                                                    <h2 className="font-semibold text-white hover:text-red-400">
+                                                        {m.title}
+                                                    </h2>
+                                                    <p className="text-xs text-neutral-400">
+                                                        {m.type} • {m.status}
+                                                    </p>
+                                                    <p className="mt-1 text-xs text-emerald-400">
+                                                        Terakhir dikunjungi: {entry.visited_at_formatted}
+                                                    </p>
+                                                </div>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRemoveHistory(m.id)}
+                                                className="rounded-md border border-red-800/70 bg-red-950/40 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-900/40"
+                                            >
+                                                Hapus
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </section>
+                )}
             </main>
+
+            {/* ==================== MODAL DETAIL MEDIA (AUTO VISIT) ==================== */}
+            {(detailLoading || detailError || detailMedia) && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+                    <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-neutral-800 bg-neutral-900 p-6 shadow-2xl">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setDetailMedia(null);
+                                setDetailError(null);
+                            }}
+                            className="absolute top-4 right-4 rounded-md border border-neutral-700 px-2.5 py-1 text-xs text-neutral-300 hover:bg-neutral-800"
+                        >
+                            Tutup
+                        </button>
+
+                        {detailLoading && (
+                            <p className="py-12 text-center text-sm text-neutral-400">
+                                Memuat detail media...
+                            </p>
+                        )}
+
+                        {detailError && (
+                            <p className="rounded border border-red-800 bg-red-950/50 p-4 text-sm text-red-200">
+                                {detailError}
+                            </p>
+                        )}
+
+                        {detailMedia && (
+                            <div className="flex flex-col gap-5 sm:flex-row">
+                                <div className="w-40 shrink-0 overflow-hidden rounded-lg bg-neutral-800">
+                                    {detailMedia.cover_url || detailMedia.cover_image ? (
+                                        <img
+                                            src={detailMedia.cover_url || detailMedia.cover_image || ''}
+                                            alt={detailMedia.title}
+                                            className="h-full w-full object-cover"
+                                        />
+                                    ) : (
+                                        <div className="flex aspect-[3/4] items-center justify-center text-xs text-neutral-500">
+                                            Tidak ada cover
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="flex-1">
+                                    <span className="rounded bg-red-600/20 px-2 py-0.5 text-[11px] font-semibold uppercase text-red-400">
+                                        {detailMedia.type}
+                                    </span>
+                                    <h2 className="mt-2 text-xl font-bold text-white">
+                                        {detailMedia.title}
+                                    </h2>
+                                    <p className="mt-1 text-xs text-neutral-400">
+                                        {detailMedia.status}
+                                        {detailMedia.release_year ? ` • ${detailMedia.release_year}` : ''}
+                                        {detailMedia.rating_score ? ` • ★ ${detailMedia.rating_score}` : ''}
+                                    </p>
+
+                                    {detailMedia.genres && detailMedia.genres.length > 0 && (
+                                        <div className="mt-3 flex flex-wrap gap-1.5">
+                                            {detailMedia.genres.map((g) => (
+                                                <span
+                                                    key={g.id}
+                                                    className="rounded border border-neutral-700 bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-300"
+                                                >
+                                                    {g.name}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    <p className="mt-4 text-sm leading-relaxed text-neutral-300">
+                                        {detailMedia.synopsis || 'Belum ada sinopsis untuk media ini.'}
+                                    </p>
+
+                                    {user && (
+                                        <p className="mt-4 text-xs text-emerald-400">
+                                            ✓ Kunjungan ke media ini otomatis tercatat di Riwayat Kunjungan.
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

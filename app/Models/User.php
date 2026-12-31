@@ -93,6 +93,11 @@ class User extends Authenticatable implements JWTSubject
         return $this->hasMany(UserFavorite::class);
     }
 
+    public function visitHistories(): HasMany
+    {
+        return $this->hasMany(VisitHistory::class)->orderByDesc('visited_at');
+    }
+
     /**
      * Konten yang dibuat oleh user melalui Creator Studio.
      */
